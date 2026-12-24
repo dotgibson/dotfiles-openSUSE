@@ -809,6 +809,23 @@ bootstrap_check() {
   fi
 }
 
+# ── the desktop (--desktop) ───────────────────────────────────────────────────
+# Declaring this is what turns Core's --desktop on: the packages here, then Core installs the
+# bar's font, enables xrdp and links the configs (core/linux-desktop/README.md).
+# shellcheck disable=SC2329
+bootstrap_desktop() {
+  blib_say "desktop packages (from install/desktop-packages.txt)"
+  local -a pkgs=()
+  blib_read_pkgs_into pkgs "$DOTFILES/install/desktop-packages.txt" || {
+    _note_fail "desktop: install/desktop-packages.txt is not readable — no desktop packages installed"
+    return 0
+  }
+  zypper_install "${pkgs[@]}"
+  if ((IS_TRANSACTIONAL)); then
+    blib_warn "desktop: packages are in the pending snapshot — reboot, then re-run with --desktop to enable xrdp"
+  fi
+}
+
 # shellcheck disable=SC2329
 bootstrap_provision() { provision; }
 

@@ -139,6 +139,7 @@ Not sure what it will touch? Preview the whole plan first — this writes nothin
 | `--dry-run`           | Print every link/seed/backup that would happen; mutate nothing |
 | `--links-only`        | Re-wire symlinks without touching `zypper`                     |
 | `--no-flatpak`        | Skip the Flathub remote (already auto-skipped on WSL)          |
+| `--desktop`           | Also install the i3 desktop, reached over RDP                  |
 | `--only zsh,nvim`     | Wire ONLY these Core module groups                             |
 | `--skip tmux`         | Wire everything EXCEPT these groups                            |
 | `--tolerate-failures` | Exit 0 even if optional tools failed (for CI)                  |
