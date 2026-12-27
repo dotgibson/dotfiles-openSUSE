@@ -788,9 +788,12 @@ provision() {
   if ((DO_FLATPAK)) && ! ((IS_WSL)); then
     blib_say "Flathub"
     if command -v flatpak >/dev/null 2>&1; then
-      flatpak remote-add --if-not-exists flathub \
-        https://flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1 ||
-        _note_fail "flathub — remote-add failed; retry: flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo"
+      # Under _priv, like zypper above (dotfiles-Arch#199). Without --user this is a SYSTEM
+      # remote, which flatpak authorizes through polkit, and an SSH session has no polkit
+      # agent to prompt. stderr stays visible so a real failure says why.
+      _priv flatpak remote-add --if-not-exists flathub \
+        https://flathub.org/repo/flathub.flatpakrepo >/dev/null ||
+        _note_fail "flathub — remote-add failed; retry: ${BLIB_SU:+$BLIB_SU }flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo"
     else
       blib_warn "flatpak not installed — skipping Flathub remote"
     fi
