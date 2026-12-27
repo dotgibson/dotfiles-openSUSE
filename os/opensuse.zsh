@@ -28,7 +28,14 @@ command -v clip-paste >/dev/null && alias pbpaste='clip-paste'
 # that grows the block back, so nothing OS-specific is left to say about them here.
 
 # ── conveniences ──────────────────────────────────────────────────────────────
-alias dotsync='cd "$HOME/dotfiles-openSUSE"'            # jump to this repo
+# This checkout, wherever it was cloned: the layer is sourced through a symlink into the repo.
+_opensuse_repo="${${(%):-%N}:A:h:h}"
+if [[ -d "$_opensuse_repo/os" && -f "$_opensuse_repo/bootstrap.sh" ]]; then
+  alias dotsync="cd ${(q)_opensuse_repo}"
+else
+  alias dotsync='cd "$HOME/dotfiles-openSUSE"'   # fallback: the documented clone path
+fi
+unset _opensuse_repo
 command -v op >/dev/null 2>&1 && alias opsignin='eval "$(op signin)"'
 alias localip='ip -brief -4 addr show scope global'     # iface + LAN IP(s)
 
