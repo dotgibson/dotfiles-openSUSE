@@ -62,12 +62,10 @@ fzf            # fuzzy finder
 git-delta      # git pager / diffs (binary: delta)
 btop           # top/htop
 tealdeer       # tldr (binary: tldr). Tumbleweed repo-oss only. NOT in Leap 16.0/16.1's
-               # primary repos — it shipped in 15.6, which is EOL. On Leap 16.0 it lives in
-               # the `utilities` OBS repo (download.opensuse.org/repositories/utilities/16.0/),
-               # deliberately NOT auto-added — same call as Packman. That repo builds it for
-               # 16.0 ONLY: its index lists 16.0/ plus three Factory flavors and no 16.1/
-               # (checked 2026-08-22, #113), so on 16.1 there is no OBS route at all and
-               # cargo is the only one. Either way the zypper pass skips this name on Leap
+               # primary repos — it shipped in 15.6, which is EOL. On Leap it lives in the
+               # `utilities` OBS repo (download.opensuse.org/repositories/utilities/, which has
+               # builds for both 16.0 and 16.1, checked 2026-12-13), deliberately NOT
+               # auto-added — same call as Packman. So the zypper pass skips this name on Leap
                # and bootstrap.sh cargo-builds the crate instead.
 yazi           # terminal file manager (Core aliases y/fm, sets HAVE_YAZI).
                # Packaged deliberately. The old `cargo install --locked yazi-build`
@@ -139,7 +137,7 @@ gping          # ping with a graph. TW + Leap 16.x
 lnav           # log file navigator. Tumbleweed ONLY, absent from Leap 16.0/16.1 repo-oss and
                # Backports. On Leap zypper skips it and Leap's TOOLS_OPTIN declares it opt-in.
 python3-uv     # uv (binary `uv`). Like python3-pip below, this is a CAPABILITY: what installs
-               # is `python313-uv` (TW, and Leap 16.x at 0.7.18), which Provides this name.
+               # is `python313-uv` (TW, and Leap 16.x at 0.13.8), which Provides this name.
 # jnv (interactive jq) has no openSUSE package at all; bootstrap.sh cargo-builds it.
 
 # Installed by bootstrap.sh, not packaged here:
@@ -155,8 +153,8 @@ python3-uv     # uv (binary `uv`). Like python3-pip below, this is a CAPABILITY:
 neovim           # min:0.12.0 — nvim-treesitter (core/nvim, pinned to `main`) will not load
                  # below this; core/nvim/lua/gerrrt/config/providers.lua says so in as many
                  # words. The name resolves on all three targets but only CLEARS the floor
-                 # on two: Tumbleweed 0.12.5 yes, Leap 16.1 0.12.4 yes, Leap 16.0 0.11.3
-                 # (bp160) NO — checked 2026-09-12, #178. That is footnote 33's Alpine shape
+                 # on two: Tumbleweed 0.12.7 yes, Leap 16.1 0.12.4 yes, Leap 16.0 0.11.3
+                 # (bp160) NO — checked 2026-12-13, #178. That is footnote 33's Alpine shape
                  # (a supported stable branch whose package installs fine and is the wrong
                  # version), and like Alpine there is no packaging lever: no newer build in
                  # 16.0's OSS or Backports, and no keyword/archive to reach past. So the

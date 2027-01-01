@@ -699,7 +699,7 @@ provision() {
   if ! command -v tldr >/dev/null && command -v cargo >/dev/null; then
     blib_say "tealdeer (cargo — tldr; not in Leap's primary repos)"
     cargo_install --locked tealdeer >/dev/null 2>&1 ||
-      _note_fail "tealdeer — cargo build failed; retry: cargo install --locked tealdeer (on Leap 16.0 ONLY you can instead add the utilities OBS repo: zypper ar https://download.opensuse.org/repositories/utilities/16.0/ utilities — that repo has no 16.1 build, so on 16.1 cargo is the only route)"
+      _note_fail "tealdeer — cargo build failed; retry: cargo install --locked tealdeer (on Leap 16.x you can instead add the utilities OBS repo that matches your release, 16.0 or 16.1: zypper ar https://download.opensuse.org/repositories/utilities/<16.0 or 16.1>/ utilities)"
   fi
 
   # jnv (interactive jq filter) — from Core's opt-in set, which this repo installs (see
