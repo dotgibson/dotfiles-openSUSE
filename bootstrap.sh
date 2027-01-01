@@ -126,9 +126,20 @@ bootstrap_guard() {
     echo "--only and --skip are mutually exclusive — pick one" >&2
     exit 1
   fi
-  # ── sanity: confirm we're on openSUSE (matches Tumbleweed AND Leap) ─────────
-  if ! grep -qi opensuse /etc/os-release 2>/dev/null; then
-    echo "This bootstrap targets openSUSE. /etc/os-release doesn't look like openSUSE." >&2
+  # ── sanity: openSUSE (Tumbleweed AND Leap), or SUSE Linux Enterprise ────────
+  # SLES 16 says ID_LIKE="suse opensuse" and matched all along; 15 says only "suse".
+  local osr="${BOOTSTRAP_OS_RELEASE:-/etc/os-release}"
+  if ((IS_SLE)); then
+    if ! grep -qE '^VERSION_ID="?1[56](\.|"|$)' "$osr"; then
+      echo "On SUSE Linux Enterprise this bootstrap supports 15 and 16 only; older systems cannot run the tools." >&2
+      exit 1
+    fi
+    if ((IS_TRANSACTIONAL)); then
+      echo "This is SUSE Linux Enterprise in immutable mode, which this bootstrap does not support yet." >&2
+      exit 1
+    fi
+  elif ! grep -qi opensuse "$osr" 2>/dev/null; then
+    echo "This bootstrap targets openSUSE and SUSE Linux Enterprise. $osr doesn't look like either." >&2
     exit 1
   fi
   # wsl.conf lives in provision(), so a links-only run on WSL leaves systemd off. Core's
@@ -183,6 +194,14 @@ _priv() {
 
 IS_WSL=0
 if blib_is_wsl; then IS_WSL=1; fi
+
+# ── SUSE Linux Enterprise (SLES, SLED, SLES for SAP)? ─────────────────────────
+# zypper and `zypper up` as on Leap, but few of this stack's tools: SUSE's own repositories
+# carry almost none, and its add-on Package Hub has most of them on 15 at older versions
+# (Neovim 0.9.5). So _sle_tools fills the gaps. BOOTSTRAP_OS_RELEASE is the test's seam.
+IS_SLE=0
+if grep -qiE '^ID="?sle[sd](_sap)?"?$' "${BOOTSTRAP_OS_RELEASE:-/etc/os-release}" 2>/dev/null; then IS_SLE=1; fi
+SLE_MISSING=() # names in install/packages.txt that this box's repositories do not have
 
 # ── transactional edition? (MicroOS, Aeon, Kalpa) ─────────────────────────────
 # The root is read-only and transactional-update is the only installer: `zypper in` is
@@ -294,6 +313,95 @@ zypper_install() {
     echo "   skipped (unavailable on this box?): $p"
     _note_fail "package '$p' — not available; check with: zypper se --provides $p"
   done
+}
+
+# ── SUSE Linux Enterprise: what zypper does not have ──────────────────────────
+# _sle_pkgs <array> — drop the names this box cannot install from <array>, into SLE_MISSING.
+# Most of the list can be missing here, so asking first beats a bulk install that always fails
+# and a retry per name. Capability-aware for the reason zypper_install gives. Having the
+# package is not enough either: Package Hub's jc and neovim need libraries from SUSE modules
+# that may be off, and one of those stops the whole transaction. So rehearse the install, and
+# name by name only when the rehearsal of all of them fails.
+_sle_pkgs() {
+  local -n _list="$1"
+  local -a have=() new=()
+  local p all=1
+  for p in "${_list[@]}"; do
+    if rpm -q --whatprovides "$p" >/dev/null 2>&1; then
+      have+=("$p")
+    elif zypper --no-refresh --non-interactive --quiet se --match-exact --provides --type package "$p" >/dev/null 2>&1; then
+      new+=("$p")
+    else
+      SLE_MISSING+=("$p")
+    fi
+  done
+  ((${#new[@]} == 0)) || _sle_rehearse "${new[@]}" || all=0
+  for p in ${new[@]+"${new[@]}"}; do
+    if ((all)) || _sle_rehearse "$p"; then have+=("$p"); else SLE_MISSING+=("$p"); fi
+  done
+  _list=(${have[@]+"${have[@]}"})
+}
+
+# _sle_rehearse <name>… — would zypper install these? Changes nothing. 4 is its "cannot be
+# resolved"; anything else is left for the real install to report.
+_sle_rehearse() {
+  local rc=0
+  _priv zypper --no-refresh --non-interactive install --dry-run --no-recommends "$@" >/dev/null 2>&1 || rc=$?
+  ((rc != 4))
+}
+
+# _sle_tools — Core's pinned, SHA-256-checked downloads for every tool zypper left out, or
+# left below its floor (Neovim, tree-sitter), into ~/.local/bin. This is the list the
+# home-folder install uses. Its library turns every admin step into a refusal, so it is
+# loaded in a subshell, and what it could not do is carried back into the ledger.
+_sle_tools() {
+  local notes line n="${#BLIB_FAILED[@]}"
+  notes="$(mktemp)" || return 0
+  (
+    # shellcheck source=core/lib/home-lib.sh
+    source "$DOTFILES/core/lib/home-lib.sh"
+    blib_install_home_tools
+    printf '%s\n' "${BLIB_FAILED[@]:n}" >"$notes"
+  )
+  while IFS= read -r line; do
+    [[ -z "$line" ]] || BLIB_FAILED+=("$line")
+  done <"$notes"
+  rm -f "$notes"
+  hash -r
+  blib_user_bindirs_on_path
+}
+
+# _sle_report — the names still without a command once everything has run. Not a failure: no
+# re-run can fix it, only a repository this box does not have.
+_sle_report() {
+  local p bin
+  local -a left=()
+  for p in ${SLE_MISSING[@]+"${SLE_MISSING[@]}"}; do
+    case "$p" in
+    ripgrep) bin=rg ;;
+    git-delta) bin="delta" ;;
+    tealdeer) bin=tldr ;;
+    ShellCheck) bin=shellcheck ;;
+    python3-uv) bin=uv ;;
+    python3-pip) bin=pip3 ;;
+    neovim) bin=nvim ;;
+    jujutsu) bin=jj ;;
+    difftastic) bin=difft ;;
+    wl-clipboard) bin=wl-copy ;;
+    gcc-c++) bin=g++ ;;
+    openssh-clients) bin=ssh ;;
+    diffutils) bin="diff" ;;
+    *) bin="$p" ;;
+    esac
+    command -v "$bin" >/dev/null 2>&1 || left+=("$p")
+  done
+  ((${#left[@]})) || return 0
+  blib_warn "this system's repositories cannot supply these, so they are not installed: ${left[*]}"
+  local ver
+  ver="$(sed -n 's/^VERSION_ID="\{0,1\}\([0-9.]*\).*/\1/p' /etc/os-release)"
+  if ! zypper --non-interactive --quiet lr -u 2>/dev/null | grep -qiE 'package-?hub|backports'; then
+    blib_warn "SUSE's free Package Hub may have some of them: ${BLIB_SU:+$BLIB_SU }SUSEConnect -p PackageHub/$ver/$(uname -m), then re-run"
+  fi
 }
 
 # Best-effort `go install` for tools not packaged on openSUSE. Presence-guarded
@@ -447,6 +555,8 @@ provision() {
     # A Tumbleweed base (ID_LIKE says so), so `dup` — but `zypper dup` is refused here
     # ("Transactional system detected"); the snapshot verb stages it and a reboot applies.
     blib_say "detected the transactional edition — system upgrades use 'sudo transactional-update dup' (staged; reboot to apply)"
+  elif ((IS_SLE)); then
+    blib_say "detected SUSE Linux Enterprise — system upgrades use 'zup' (zypper up)"
   elif grep -qi tumbleweed /etc/os-release; then
     blib_say "detected Tumbleweed — system upgrades use 'zdup' (zypper dup)"
   else
@@ -471,12 +581,16 @@ provision() {
   mapfile -t pkgs < <(blib_read_pkgs "$pkgfile")
   # A genuinely empty (all-comment/blank) file is a legitimate, if odd, state: warn
   # and carry on rather than running zypper with no args.
+  if ((IS_SLE)); then _sle_pkgs pkgs; fi
   if ((${#pkgs[@]})); then
     zypper_install "${pkgs[@]}"
     blib_ok "zypper packages requested: ${#pkgs[@]}"
   else
     blib_warn "install/packages.txt lists no packages — skipping zypper install"
   fi
+
+  # First among the fallbacks: each block below skips a tool that is already on PATH.
+  if ((IS_SLE)); then _sle_tools; fi
 
   # ── upstream installers: FALLBACK ONLY ───────────────────────────────────────
   # starship and atuin are now in install/packages.txt (Tumbleweed's repo-oss ships
@@ -754,6 +868,8 @@ provision() {
     fi
   fi
 
+  if ((IS_SLE)); then _sle_report; fi
+
   # ── WSL: install /etc/wsl.conf (systemd + default user + interop) ───────────
   if ((IS_WSL)); then
     blib_say "installing /etc/wsl.conf (systemd + default user)"
@@ -848,7 +964,9 @@ bootstrap_wire_pre_loader() {
   # and overriding one destination afterwards keeps this repo out of Core's contract.
   # blib_link honours BLIB_DRY, so --dry-run reports "would relink" and changes nothing.
   if ! grep -qi tumbleweed /etc/os-release 2>/dev/null; then
-    blib_say "Leap detected — using the Leap capability declaration (zypper up, unattended upgrades permitted)"
+    local edition="Leap"
+    if ((IS_SLE)); then edition="SUSE Linux Enterprise"; fi
+    blib_say "$edition detected — using the Leap capability declaration (zypper up, unattended upgrades permitted)"
     blib_link "$DOTFILES/os/opensuse.leap.capabilities" "$CONFIG/zsh/os.capabilities"
   fi
   # The transactional edition is a Tumbleweed base (its ID_LIKE says so), so the branch

@@ -18,6 +18,8 @@ model (Core → OS-native → Role). Stamped from the Fedora template (see `core
 
 The transactional edition is picked by a **host marker, not the ID** (`transactional-update` on PATH beside a read-only `/usr`; MicroOS says `ID_LIKE=…tumbleweed`), relinks `os/opensuse.microos.capabilities`, and transacts the package list in ONE `transactional-update -n --no-selfupdate --continue pkg in` — `--continue` on **every** call, or each call restarts from the booted snapshot and drops the pending one (measured). The run ends "reboot to apply, then re-run once". `BOOTSTRAP_PROVISIONER=transactional` forces the branch for CI. Its `/etc` is **per-snapshot** too: a file changed in both the pending snapshot and the running `/etc` keeps only the **snapshot's** copy at the next boot, so while a snapshot is pending the login-shell writes (`/etc/shells` + `chsh`) are staged *inside* it via `--continue run` and Core's own step is stood down with `BOOTSTRAP_LOGIN_SHELL=0` (#199) — a successful `/etc` write there is not a durable one.
 
+**SUSE Linux Enterprise 15 and 16** are let in beside openSUSE (`IS_SLE`; 16's immutable mode is refused). They use the Leap declaration. Their repositories lack most of the list, so `_sle_pkgs` drops what zypper cannot install, `_sle_tools` downloads the rest from Core's pinned home-folder list, and `_sle_report` names what is still missing without failing the run.
+
 ## The rule that bites
 
 `core/` is vendored Core and read-only here: fix it upstream (see the fleet rules above).
@@ -33,4 +35,6 @@ What belongs **here** is only the OS-native layer: the `zypper` package list, cl
 - `bootstrap.sh` — symlinks Core + OS files into place
 - `test/` — the repo's own suite (`make suite`, and `.github/workflows/test.yml`):
   package-list hygiene/resolution, and the Tumbleweed / Leap / transactional capability split
+- `test/check-sle.sh` — who the guard lets in; `test/sle/` + `.github/workflows/sle.yml` do a
+  real install on SLES 15.7 and 16.0
 - `core/` — vendored Core (read-only here; edit upstream in dotfiles-core)
