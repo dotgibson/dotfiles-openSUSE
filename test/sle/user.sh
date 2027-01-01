@@ -31,7 +31,11 @@ for t in "${want[@]}"; do
   command -v "$t" >/dev/null || { bad "missing: $t"; continue; }
   # Every download has to start on this glibc. tmux knows -V only.
   case "$t" in tmux) v=(-V) ;; *) v=(--version) ;; esac
-  "$t" "${v[@]}" >/tmp/v 2>&1 </dev/null || if grep -q GLIBC_ /tmp/v || (($? >= 126)); then bad "$t does not start: $(head -n 2 /tmp/v)"; fi
+  "$t" "${v[@]}" >/tmp/v 2>&1 </dev/null
+  st=$?
+  # Judge by the exit status: 126 and up is "could not run". A tool that merely lacks the flag
+  # exits low, and tree-sitter's loader warning about GLIBC_2.39 comes with a 0.
+  if ((st >= 126)) || { ((st)) && grep -q 'GLIBC_' /tmp/v; }; then bad "$t does not start ($st): $(head -n 2 /tmp/v)"; fi
 done
 if nvim --headless +'if !has("nvim-0.12") | cquit | endif' +qa >/tmp/nvim.log 2>&1; then
   ok "Neovim is 0.12 or newer"
