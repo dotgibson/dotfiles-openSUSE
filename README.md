@@ -110,7 +110,7 @@ No new languages — this layer is shell and package config over
 ### Prerequisites
 
 An openSUSE box (Tumbleweed, Leap or the transactional edition — MicroOS / Aeon / Kalpa;
-desktop or a WSL image) and **Git**.
+desktop or a WSL image) or SUSE Linux Enterprise 15 or 16, and **Git**.
 Everything else — zsh, tmux, nvim, starship, and the modern-CLI stack — is
 provisioned by `bootstrap.sh`.
 
@@ -175,6 +175,16 @@ just asked for. So while a snapshot is pending, `bootstrap.sh` stages the defaul
 change *inside* it with `transactional-update … --continue run` and tells Core's own step to
 stand down; it takes effect at the reboot, for new logins. A run with no snapshot pending
 writes the running `/etc` as on any other box.
+
+**SUSE Linux Enterprise (SLES / SLED 15 and 16).** SUSE's own repositories carry few of these
+tools, so `bootstrap.sh` installs what the box's repositories have and downloads the rest
+into `~/.local/bin`: pinned, SHA-256-checked builds, the same list the `--home-only` install
+uses. That also covers a package that is too old (Neovim is 0.9.5 in Package Hub for 15).
+Re-run `./bootstrap.sh` to move the downloads to newer pins; `zypper` does not know about
+them. A few small tools come only from SUSE's free Package Hub, so turn it on first if you
+can: `sudo SUSEConnect -p PackageHub/15.7/x86_64` (use your version). What is still missing
+at the end is listed. CI does a full install in SUSE's own 15.7 and 16.0 containers. Not
+tried: a registered server, ARM, `--desktop`, and 16's immutable mode, which is refused.
 
 > **Windows / `\\wsl.localhost` checkouts:** run `git config core.fileMode false` in
 > your clone. See [CONTRIBUTING.md](CONTRIBUTING.md) — without it, git reports every

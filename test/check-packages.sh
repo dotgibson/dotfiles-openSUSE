@@ -198,7 +198,12 @@ fi
 # ── 2. resolution ─────────────────────────────────────────────────────────────
 # Everything below needs zypper and the privileges its solver insists on even for a
 # --dry-run. Report the skip and fall through to the verdict rather than pretending.
+is_sle() { grep -qiE '^ID="?sle[sd](_sap)?"?$' /etc/os-release 2>/dev/null; }
 resolve_or_skip() {
+  is_sle && {
+    say "SUSE Linux Enterprise — skipping the resolve: bootstrap.sh asks for only the names its repositories have, and downloads the rest (.github/workflows/sle.yml installs for real)"
+    return 0
+  }
   command -v zypper >/dev/null 2>&1 || {
     say "no zypper on this host — skipping the resolve (the authoritative run is .github/workflows/bootstrap.yml)"
     return 0
@@ -290,6 +295,7 @@ resolve_or_skip
 # (`0.11.3-bp160.2.1`) and RPM's rules for that are not sort's.
 floors_or_skip() {
   ((${#floors[@]})) || return 0
+  is_sle && return 0 # an older neovim there is covered by a pinned download
   command -v zypper >/dev/null 2>&1 || {
     say "no zypper on this host — skipping the floor probe (the authoritative run is .github/workflows/bootstrap.yml)"
     return 0

@@ -1,0 +1,40 @@
+# A real install on SUSE Linux Enterprise, in SUSE's own public base containers. 15 is run
+# both ways: with Package Hub's packages, and with SUSE's repositories alone.
+name: sle
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+  schedule:
+    - cron: '23 10 * * 1' # Mondays: a package renamed or dropped since the last change
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: install (${{ matrix.version }}, Package Hub ${{ matrix.hub == 'none' && 'off' || 'on' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {version: '15.7', hub: SLE-15-SP7}
+          - {version: '15.7', hub: none}
+          - {version: '16.0', hub: none}
+    env:
+      IMAGE: registry.suse.com/bci/bci-base:${{ matrix.version }}
+      HUB: ${{ matrix.hub }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker run --rm -e CI=true -v "$PWD:/repo:ro" "$IMAGE" bash /repo/test/sle/system.sh "$HUB"
